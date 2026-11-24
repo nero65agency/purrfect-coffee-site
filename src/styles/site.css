@@ -370,3 +370,8 @@ dialog.book.off .bk, dialog.book.off .done{display:none !important}
 .mapcover strong{font-family:var(--serif);font-weight:400;font-size:28px}
 .mapcover span{color:var(--soft);font-size:15px}
 @media (max-width:760px){.mapbox{aspect-ratio:4/3}}
+
+/* booking: browse two months a week at a time */
+.wknav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px;font-weight:700}
+.wkbtn{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-size:22px;line-height:1;cursor:pointer}
+.wkbtn:disabled{opacity:.3;cursor:default}

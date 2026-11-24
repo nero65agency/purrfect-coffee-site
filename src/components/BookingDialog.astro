@@ -14,7 +14,7 @@ import { settings, todo, telHref, bookingOn, payOnArrival } from "../lib/content
     <div>
       <h2 id="bookTitle">Book a visit</h2>
       <p style="color:var(--soft);margin:10px 0 28px">1-hour visits with up to {settings.rules?.maxGuests ?? 15} guests and {settings.rules?.maxChildren ?? 4} children per slot. {settings.entry?.weekday} weekdays, {settings.entry?.saturday} Saturdays, {settings.entry?.sunday} Sundays. Food and drinks are bought separately inside.</p>
-      <fieldset><legend>Choose a day</legend><div class="days" id="days"></div><p id="dayNote" style="margin:12px 0 0;font-size:15px;color:var(--soft)"></p></fieldset>
+      <fieldset><legend>Choose a day</legend><div class="wknav" id="wknav"></div><div class="days" id="days"></div><p id="dayNote" style="margin:12px 0 0;font-size:15px;color:var(--soft)"></p></fieldset>
       <fieldset><legend>Choose a time</legend><div class="slots" id="slots"></div></fieldset>
       <fieldset><legend>Who's coming?</legend>
         <div class="stepper"><span><b>Adults</b><small>16 and over</small></span><span class="c"><button type="button" data-step="adults" data-d="-1" aria-label="Remove an adult">−</button><output id="adults">2</output><button type="button" data-step="adults" data-d="1" aria-label="Add an adult">+</button></span></div>

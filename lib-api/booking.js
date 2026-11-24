@@ -60,33 +60,46 @@ export function dayRule(date) {
 export const isPast = (date, hour, now = londonNow()) =>
   date < now.date || (date === now.date && hour + 0.5 <= now.hour);
 
-export async function availability(db, date) {
-  const rule = dayRule(date);
-  if (!rule.open) return { date, open: false, price: rule.price, roomCap: rule.cap, slots: [] };
+// Places left in every slot for `n` days from `start`, in two database queries.
+export async function availabilityRange(db, start, n = 1) {
+  const last = addDays(start, n - 1);
   const [b, o] = await db.batch([
-    db.prepare(`SELECT hour, SUM(adults + children) AS guests, SUM(children) AS kids FROM bookings WHERE date = ? AND ${ACTIVE} GROUP BY hour`).bind(date),
-    db.prepare("SELECT hour, max_guests FROM slot_overrides WHERE date = ?").bind(date),
+    db.prepare(`SELECT date, hour, SUM(adults + children) AS guests, SUM(children) AS kids FROM bookings WHERE date BETWEEN ? AND ? AND ${ACTIVE} GROUP BY date, hour`).bind(start, last),
+    db.prepare("SELECT date, hour, max_guests FROM slot_overrides WHERE date BETWEEN ? AND ?").bind(start, last),
   ]);
-  const booked = Object.fromEntries(b.results.map((r) => [r.hour, r]));
-  const over = Object.fromEntries(o.results.map((r) => [r.hour, r.max_guests]));
+  const booked = {}, over = {};
+  for (const r of b.results) booked[r.date + "|" + r.hour] = r;
+  for (const r of o.results) over[r.date + "|" + r.hour] = r.max_guests;
   const now = londonNow();
-  const slots = rule.hours.map((h) => {
-    const cap = over[h] ?? rule.cap;
-    const guests = booked[h]?.guests || 0;
-    const kids = booked[h]?.kids || 0;
-    const past = isPast(date, h, now);
-    return {
-      hour: h,
-      cap,
-      changed: over[h] !== undefined,
-      booked: guests,
-      kids,
-      left: past ? 0 : Math.max(0, cap - guests),
-      childrenLeft: past ? 0 : Math.max(0, rules.maxChildren - kids),
-      past,
-    };
-  });
-  return { date, open: slots.some((s) => s.cap > 0), price: rule.price, roomCap: rule.cap, slots };
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const date = addDays(start, i);
+    const rule = dayRule(date);
+    if (!rule.open) { out.push({ date, open: false, price: rule.price, roomCap: rule.cap, slots: [] }); continue; }
+    const slots = rule.hours.map((h) => {
+      const k = date + "|" + h;
+      const cap = over[k] ?? rule.cap;
+      const guests = booked[k]?.guests || 0;
+      const kids = booked[k]?.kids || 0;
+      const past = isPast(date, h, now);
+      return {
+        hour: h,
+        cap,
+        changed: over[k] !== undefined,
+        booked: guests,
+        kids,
+        left: past ? 0 : Math.max(0, cap - guests),
+        childrenLeft: past ? 0 : Math.max(0, rules.maxChildren - kids),
+        past,
+      };
+    });
+    out.push({ date, open: slots.some((s) => s.cap > 0), price: rule.price, roomCap: rule.cap, slots });
+  }
+  return out;
+}
+
+export async function availability(db, date) {
+  return (await availabilityRange(db, date, 1))[0];
 }
 
 // Places are taken by confirmed bookings, and by online bookings still inside their payment hold.

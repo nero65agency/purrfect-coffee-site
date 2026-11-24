@@ -36,7 +36,7 @@ const LIVE=DATA.bookingOn||TEST;
 const pad=h=>String(h).padStart(2,'0')+':00';
 let AV=null;
 async function loadAvailability(){
- try{const r=await fetch('/api/availability?days=7',{cache:'no-store'});if(!r.ok)throw 0;AV=await r.json()}catch(e){AV={error:true,days:[]}}
+ try{const r=await fetch('/api/availability?days=61',{cache:'no-store'});if(!r.ok)throw 0;AV=await r.json()}catch(e){AV={error:true,days:[]}}
  return AV;
 }
 async function renderChips(){
@@ -62,14 +62,17 @@ document.querySelectorAll('form[data-demo]').forEach(f=>f.addEventListener('subm
 // booking
 const dlg=document.getElementById('book');
 if(TEST)dlg.classList.remove('off');
-const S={day:0,slot:null,adults:2,children:0,wc:false,other:false,agree:false,busy:false,error:''};
+const S={day:0,week:0,slot:null,adults:2,children:0,wc:false,other:false,agree:false,busy:false,error:''};
 const mons=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],dws=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const $=id=>document.getElementById(id);
 const dateOf=s=>new Date(s+'T12:00:00');
 function render(){
  if(!AV){$('days').innerHTML='<p style="color:var(--soft)">Loading available times…</p>';$('slots').innerHTML='';return}
  if(AV.error||!AV.days.length){$('days').innerHTML='<p class="warn">Sorry, online booking isn\'t working right now. Please call us to book.</p>';$('slots').innerHTML='';$('pay').disabled=true;return}
- $('days').innerHTML=AV.days.map((x,i)=>{const d=dateOf(x.date);return `<button type="button" class="opt" aria-pressed="${S.day===i}" data-day="${i}" ${x.open?'':'disabled'}>${i===0?'Today':dws[d.getDay()]}<br><b style="font-family:var(--serif);font-size:24px">${d.getDate()}</b><small>${x.open?'£'+x.price:'Closed'}</small></button>`}).join('');
+ const weeks=Math.ceil(AV.days.length/7);S.week=Math.max(0,Math.min(weeks-1,S.week));
+ const wk=AV.days.slice(S.week*7,S.week*7+7),f=dateOf(wk[0].date),l=dateOf(wk[wk.length-1].date);
+ $('wknav').innerHTML=`<button type="button" class="wkbtn" data-wk="-1" aria-label="Earlier week" ${S.week===0?'disabled':''}>‹</button><span>${f.getDate()} ${mons[f.getMonth()]} – ${l.getDate()} ${mons[l.getMonth()]}</span><button type="button" class="wkbtn" data-wk="1" aria-label="Later week" ${S.week>=weeks-1?'disabled':''}>›</button>`;
+ $('days').innerHTML=wk.map((x,j)=>{const i=S.week*7+j,d=dateOf(x.date);return `<button type="button" class="opt" aria-pressed="${S.day===i}" data-day="${i}" ${x.open?'':'disabled'}>${i===0?'Today':dws[d.getDay()]}<br><b style="font-family:var(--serif);font-size:24px">${d.getDate()}</b><small>${x.open?'£'+x.price:'Closed'}</small></button>`}).join('');
  const day=AV.days[S.day],d=dateOf(day.date);
  $('dayNote').textContent=WEEK[d.getDay()].x||'';
  $('slots').innerHTML=day.slots.length?day.slots.map(s=>`<button type="button" class="opt" aria-pressed="${S.slot===s.hour}" data-slot="${s.hour}" ${s.left?'':'disabled'}><b>${pad(s.hour)} – ${pad(s.hour+1)}</b><small>${s.past?'Passed':s.cap===0?'Not available':s.left?s.left+(s.left===1?' place':' places')+(s.childrenLeft?', '+s.childrenLeft+' for children':', no child places'):'Fully booked'}</small></button>`).join(''):'<p style="color:var(--soft)">We\'re closed on this day.</p>';
@@ -95,6 +98,7 @@ function render(){
 }
 dlg.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||!AV||AV.error)return;
  if(t.dataset.day!==undefined&&!t.disabled){S.day=+t.dataset.day;S.slot=null;S.error='';render()}
+ else if(t.dataset.wk!==undefined&&!t.disabled){S.week+=+t.dataset.wk;const f=AV.days.slice(S.week*7,S.week*7+7).findIndex(x=>x.open);S.day=f<0?S.week*7:S.week*7+f;S.slot=null;S.error='';render()}
  else if(t.dataset.slot!==undefined&&!t.disabled&&t.classList.contains('opt')){S.slot=+t.dataset.slot;S.error='';render()}
  else if(t.dataset.step){const k=t.dataset.step;S[k]=Math.max(k==='adults'?1:0,Math.min(k==='adults'?MAXG:MAXK,S[k]+ +t.dataset.d));S.error='';render()}});
 ['wc','other','agree'].forEach(id=>$(id).addEventListener('change',e=>{S[id]=e.target.checked;render()}));
@@ -110,8 +114,8 @@ $('pay').addEventListener('click',async()=>{
  $('doneLine').innerHTML=S._line+'.<br>Your booking reference is <b>'+data.ref+'</b>. Please give your name or this reference when you arrive'+(data.payOnArrival?', and pay when you arrive':'')+'. It\'s worth taking a screenshot of this page.';
  $('bkForm').style.display='none';$('bkDone').style.display='flex';renderChips();
 });
-$('again').addEventListener('click',()=>{Object.assign(S,{day:0,slot:null,adults:2,children:0,agree:false,error:''});$('agree').checked=false;$('bkForm').style.display='';$('bkDone').style.display='none';loadAvailability().then(render)});
-async function openBook(slot){S.day=0;S.slot=slot===undefined?null:slot;S.error='';$('bkForm').style.display='';$('bkDone').style.display='none';dlg.showModal();if(!LIVE)return;AV=null;render();await loadAvailability();render()}
+$('again').addEventListener('click',()=>{Object.assign(S,{day:0,week:0,slot:null,adults:2,children:0,agree:false,error:''});$('agree').checked=false;$('bkForm').style.display='';$('bkDone').style.display='none';loadAvailability().then(render)});
+async function openBook(slot){S.day=0;S.week=0;S.slot=slot===undefined?null:slot;S.error='';$('bkForm').style.display='';$('bkDone').style.display='none';dlg.showModal();if(!LIVE)return;AV=null;render();await loadAvailability();render()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-book]');if(!b||dlg.contains(b))return;e.preventDefault();openBook(b.dataset.slot!==undefined?+b.dataset.slot:undefined)});
 $('bookClose').addEventListener('click',()=>dlg.close());
 dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
